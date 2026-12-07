@@ -141,8 +141,12 @@ runs:
           Carry on wherever the command would stop because Claude has already commented on the pull request or because
           it does not seem to need a review. This review runs on every push and its verdict can be all that makes the
           pull request mergeable, so an earlier run's review is expected and a trivial or automated change still gets
-          reviewed. Read what you have already published with `mcp__github__get_pull_request_review_comments`: a finding
-          already anchored to a line that has not changed since is still a finding.
+          reviewed. A file written by a tool rather than by hand — a vendored dataset pinned to an upstream release and
+          hash, or a regenerated artefact — is judged on what produced it rather than its bytes: read the upstream
+          release at that hash with the GitHub MCP tools, or find the generator in the repository and reason about what
+          it would produce. Without one of those anchors, read the bytes. Read what you have already published with
+          `mcp__github__get_pull_request_review_comments`: a finding already anchored to a line that has not changed
+          since is still a finding.
 
           Do not build the pull request or run its tests, and do not look into its CI: whether it has checks, what they
           run or what they report. None of that is part of this review, so a review that has read the whole change is
