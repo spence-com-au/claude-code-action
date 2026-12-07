@@ -132,11 +132,17 @@ runs:
           The pull request is checked out in the working directory. Where judging the change needs something outside
           the diff — a type it calls, a file it reads, a CLAUDE.md that governs it — read it with `Read`, and tell the
           agents you launch they can do the same. A file the diff shows as a Git LFS pointer has its content checked
-          out unless it could not be downloaded, so judge that rather than the pointer.
+          out unless it could not be downloaded, so judge that rather than the pointer. For a regenerated file whose
+          generator is in the repository, read the generator, confirm the committed bytes match what it would produce,
+          and tell the agents you launch to do the same. Any divergence the generator cannot account for is hand-written
+          content, to be read as such. Without a generator in reach, read the bytes.
 
           Where it depends on something beyond this repository — an action it uses, a library it calls, the issue it
           fixes — read it with the GitHub MCP tools granted here, code at the version the change pins, and tell the
-          agents you launch they can do the same.
+          agents you launch they can do the same. For a file the diff vendors from an upstream release pinned to a hash,
+          fetch that release at that hash with those tools and confirm the committed bytes match it, and tell the agents
+          you launch to do the same. Any divergence the release cannot account for is hand-written content, to be read
+          as such. Without an upstream pin in reach, read the bytes.
 
           Carry on wherever the command would stop because Claude has already commented on the pull request or because
           it does not seem to need a review. This review runs on every push and its verdict can be all that makes the
