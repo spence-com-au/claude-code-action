@@ -26,6 +26,13 @@ runs:
   using: 'composite'
   steps:
     - name: 'Answer the mention'
+
+      # Claude can end a turn with an agent or a timed-out command still running in the background, and the action
+      # ends the session at the first `result`, so the change or reply it was waiting on is lost while the step passes.
+      # See https://github.com/anthropics/claude-code-action/issues/1852.
+      env:
+        CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
+
       uses: 'anthropics/claude-code-action@v1.0.298'
       with:
         # A bare `--allowedTools` is read as a flag with no value, so it is left out when no tools are given.
