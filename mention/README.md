@@ -65,9 +65,9 @@ fetch any run or job in the repository, not just the pull request's, and a job l
 masked only where GitHub knows the value is a secret. The token also sits in the environment Claude runs in, with every
 permission the job grants it.
 
-On a pull request from a fork, GitHub passes no secrets to `pull_request_review` and `pull_request_review_comment` and
-makes their token read-only, so a mention in a review or an inline comment there fails without a reply. Mention Claude
-in a comment on the pull request's conversation instead: `issue_comment` runs in the base repository, secrets and all.
+On a pull request from a fork, Claude does not answer a mention at all. The upstream action skips every event that names
+such a pull request, comments on its conversation included, unless its `allow_fork_prs` input is `true`, and this
+action leaves that at its default. It logs a warning and the step succeeds without a reply.
 
 Run it from a workflow of its own rather than alongside [`code-review`](../code-review): that action sets a prompt,
 which keeps a mention from being answered, and it ends every run in a review verdict, which a mention should never
