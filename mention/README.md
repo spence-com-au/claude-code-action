@@ -53,11 +53,13 @@ jobs:
           claude_code_oauth_token: '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}'
 ```
 
-The `if` keeps a comment that does not mention Claude from starting a runner; the action would find no mention and
-stop anyway. The job's `permissions` govern `GITHUB_TOKEN`, not the [Claude GitHub app][app]'s installation token that
-Claude commits, pushes and comments with, so trimming them does not keep Claude to replies: it can push a branch
-whenever a mention asks, including when steered by text in an issue or comment that someone else wrote. The calling
-repository also needs that app installed and a `CLAUDE_CODE_OAUTH_TOKEN` secret.
+The `if` keeps a comment that does not mention Claude from starting a runner, and from failing one: the upstream action
+checks that the commenter has write access before it looks for a mention, and fails the run when they do not, so without
+the `if` every comment from someone without write access, such as an outsider on a public repository, ends in a failed
+check. The job's `permissions` govern `GITHUB_TOKEN`, not the [Claude GitHub app][app]'s installation token that Claude
+commits, pushes and comments with, so trimming them does not keep Claude to replies: it can push a branch whenever a
+mention asks, including when steered by text in an issue or comment that someone else wrote. The calling repository also
+needs that app installed and a `CLAUDE_CODE_OAUTH_TOKEN` secret.
 
 On a pull request, Claude's CI tools read workflow runs and job logs with `GITHUB_TOKEN`, so that a mention can ask why
 a check failed, and `actions: 'read'` is what they need; without it the action skips them with a warning. They can
