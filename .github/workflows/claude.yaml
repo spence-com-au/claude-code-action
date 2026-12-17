@@ -34,10 +34,12 @@ jobs:
 
     runs-on: 'ubuntu-latest'
 
-    # A push supersedes the review running against the commit before it. This is on the job rather than the workflow,
-    # where it could collide with a group the caller sets.
+    # A push supersedes the review running against the commit before it. A re-run does not, since it reuses the event
+    # of the run it repeats, which may be an older commit's: it waits for the review in progress instead, and reviews
+    # nothing if the pull request has moved on. This is on the job rather than the workflow, where it could collide with
+    # a group the caller sets.
     concurrency:
-      cancel-in-progress: true
+      cancel-in-progress: '${{ github.run_attempt == 1 }}'
       group: 'claude-review-${{ github.event.pull_request.number }}'
 
     permissions:
