@@ -3,7 +3,7 @@ name: 'Dogfood'
 
 on:
   pull_request:
-    # The org `Workflows` ruleset reviews a pull request into `master`, and a review from here would share its
+    # The org `Common workflows` ruleset reviews a pull request into `master`, and a review from here would share its
     # concurrency group, so one would cancel the other. A ruleset can't review a pull request into any other branch, so
     # this still does.
     branches-ignore:
