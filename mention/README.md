@@ -38,10 +38,8 @@ jobs:
 
     permissions:
       actions: 'read'
-      contents: 'write'
+      contents: 'read'
       id-token: 'write'
-      issues: 'write'
-      pull-requests: 'write'
 
     steps:
       - name: 'Checkout'
@@ -63,7 +61,8 @@ On a pull request, Claude's CI tools read workflow runs and job logs with `GITHU
 a check failed, and `actions: 'read'` is what they need; without it the action skips them with a warning. They can
 fetch any run or job in the repository, not just the pull request's, and a job log holds whatever its workflow printed,
 masked only where GitHub knows the value is a secret. The token also sits in the environment Claude runs in, with every
-permission the job grants it.
+permission the job grants it, so the example grants it nothing to write with: everything Claude writes goes through the
+app's token, which `id-token: 'write'` lets the action fetch.
 
 On a pull request from a fork, Claude does not answer a mention at all. The upstream action skips every event that names
 such a pull request, comments on its conversation included, unless its `allow_fork_prs` input is `true`, and this
