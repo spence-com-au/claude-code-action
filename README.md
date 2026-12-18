@@ -10,8 +10,9 @@ directory and each used as `spence-com-au/claude-code-action/<directory>@master`
 
 ## The review as a workflow
 
-[`claude.yaml`](.github/workflows/claude.yaml) is a reusable workflow that runs `code-review` on GitHub's runner, for a
-caller that needs nothing of its own around it:
+[`claude.yaml`](.github/workflows/claude.yaml) is a reusable workflow that runs `code-review` for a caller that needs
+nothing of its own around it, on GitHub's `ubuntu-latest` for a public repository and on the organisation's self-hosted
+runners, in `catthehacker/ubuntu:full-latest`, for a private one:
 
 ```yaml
 ---

@@ -32,7 +32,19 @@ jobs:
       github.actor != 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
 
-    runs-on: 'ubuntu-latest'
+    # A called workflow sees the caller's `github` context, so this picks the caller's runner. A private repository's
+    # hosted minutes are billed, so it runs on the organisation's self-hosted runners, which take no public repository
+    # and refuse a job without a container; a public one's are free, so it stays on `ubuntu-latest`, where an empty
+    # `image` runs the job on the runner itself. `catthehacker/ubuntu:full-latest` is built to match GitHub's hosted
+    # image, so the review finds the same tools, and its Docker client reaches the host's Docker through the socket the
+    # runner mounts into a job container, for the action's `docker run` of the GitHub MCP server. The image's default
+    # user is `runner`, and the job runs as root, as the runner expects of a job container that writes to the workspace
+    # it mounts.
+    runs-on: >-
+      ${{ github.event.repository.private && fromJSON('["self-hosted", "Linux"]') || 'ubuntu-latest' }}
+    container:
+      image: "${{ github.event.repository.private && 'catthehacker/ubuntu:full-latest' || '' }}"
+      options: '--user root'
 
     # A push supersedes the review running against the commit before it. This is on the job rather than the workflow,
     # where it could collide with a group the caller sets.
