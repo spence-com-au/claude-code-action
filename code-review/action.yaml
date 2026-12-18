@@ -58,6 +58,34 @@ runs:
           | git -c credential.helper='!gh auth git-credential' checkout-index --force --stdin -z
       shell: 'bash'
 
+    # The GitHub MCP server's `get_pull_request_review_comments` reads only the first 100 comments, oldest first, so on
+    # a long pull request it misses Claude's latest round. This reads them all and keeps only Claude's, with what it
+    # takes to tell whether the line each sits on has changed since. They go in a directory of their own, which the
+    # sessions are granted with `--add-dir`, since one can read nothing outside its working directory without it.
+    - name: 'List the comments Claude has already published'
+      id: 'comments'
+
+      env:
+        DIR: '${{ runner.temp }}/claude-review'
+        GH_REPO: '${{ github.repository }}'
+        GH_TOKEN: '${{ github.token }}'
+        PR: '${{ github.event.pull_request.number }}'
+
+      run: |
+        mkdir -p "${DIR}"
+
+        gh api "repos/${GH_REPO}/pulls/${PR}/comments" --paginate \
+          | jq --slurp \
+            '[add[] | select(.user.login == "claude[bot]")
+              | {path, start_line, line, original_line, original_commit_id, body}]' \
+          > "${DIR}/comments.json"
+
+        {
+          echo "dir=${DIR}"
+          echo "path=${DIR}/comments.json"
+        } >> "${GITHUB_OUTPUT}"
+      shell: 'bash'
+
     - name: 'Ask Claude to review the pull request'
       id: 'review'
 
@@ -93,6 +121,7 @@ runs:
         # Only what reads is granted, so the review spends no turns on writes its token would refuse, and the MCP tools
         # are granted by prefix rather than as `mcp__github__*`.
         claude_args: |
+          --add-dir '${{ steps.comments.outputs.dir }}'
           --allowedTools
             'mcp__github__get_*'
             'mcp__github__list_*'
@@ -147,8 +176,10 @@ runs:
           Carry on wherever the command would stop because Claude has already commented on the pull request or because
           it does not seem to need a review. This review runs on every push and its verdict can be all that makes the
           pull request mergeable, so an earlier run's review is expected and a trivial or automated change still gets
-          reviewed. Read what you have already published with `mcp__github__get_pull_request_review_comments`: a finding
-          already anchored to a line that has not changed since is still a finding.
+          reviewed. Read the inline comments you have already published with `Read` from
+          `${{ steps.comments.outputs.path }}`, rather than with `mcp__github__get_pull_request_review_comments`, which
+          stops at the first 100: a finding already anchored to a line that has not changed since is still a finding.
+          GitHub nulls a comment's `line` once the line it sits on changes.
 
           Do not build the pull request or run its tests, and do not look into its CI: whether it has checks, what they
           run or what they report. None of that is part of this review, so a review that has read the whole change is
@@ -170,11 +201,11 @@ runs:
 
         # Step 2 leaves out a finding an earlier review already has, so this can read those reviews' comments too.
         claude_args: |
+          --add-dir '${{ steps.comments.outputs.dir }}'
           --allowedTools
             'mcp__github__add_comment_to_pending_review'
             'mcp__github__create_pending_pull_request_review'
             'mcp__github__delete_pending_pull_request_review'
-            'mcp__github__get_pull_request_review_comments'
             'mcp__github__submit_pending_pull_request_review'
           --resume '${{ steps.review.outputs.session_id }}'
         claude_code_oauth_token: '${{ inputs.claude_code_oauth_token }}'
@@ -189,10 +220,10 @@ runs:
              `mcp__github__delete_pending_pull_request_review` rather than adding to it, then open yours again.
           2. Add each finding as an inline comment on the line it concerns with
              `mcp__github__add_comment_to_pending_review`, once per finding. Leave out one that an earlier review of
-             yours already has on a line that has not changed since, read with
-             `mcp__github__get_pull_request_review_comments`, but count it toward the event all the same. A finding with
-             no line of the diff to sit on — about the approach as a whole, or about code the diff does not touch — goes
-             in the review's body instead.
+             yours already has on a line that has not changed since, read with `Read` from
+             `${{ steps.comments.outputs.path }}`, but count it toward the event all the same. A finding with no line of
+             the diff to sit on — about the approach as a whole, or about code the diff does not touch — goes in the
+             review's body instead.
           3. Submit it with `mcp__github__submit_pending_pull_request_review`, its body the findings step 2 puts there,
              a summary of the review and the reason for the event.
 
