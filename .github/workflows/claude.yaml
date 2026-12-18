@@ -21,27 +21,19 @@ jobs:
   review:
     name: 'Review'
 
-    # A called workflow sees the caller's `github` context, so on any event but a pull request the review is skipped
-    # without starting a runner.
-    #
-    # A run that Dependabot triggers is passed no secrets, nor is one from a fork, so its review would be refused a
-    # token and fail. That turns on who triggered the run rather than who opened the pull request: a person who pushes
-    # to a Dependabot branch is passed them.
-    if: |
-      github.event_name == 'pull_request' && !github.event.pull_request.draft &&
-      github.actor != 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-
     # A called workflow sees the caller's `github` context, so this picks the caller's runner. A private repository's
     # hosted minutes are billed, so it runs on the organisation's self-hosted runners, which take no public repository
     # and refuse a job without a container; a public one's are free, so it stays on `ubuntu-latest`, where an empty
-    # `container` runs the job on the runner itself. `catthehacker/ubuntu:gh-latest` has the Git the checkouts use, the
-    # curl and unzip the action installs Bun and Claude Code with, the `gh` and system-wide Git LFS filter the review
-    # uses, and a Docker client, which reaches the host's Docker through the socket the runner mounts into a job
-    # container, for the action's `docker run` of the GitHub MCP server.
+    # `image` runs the job on the runner itself. `catthehacker/ubuntu:full-latest` is built to match GitHub's hosted
+    # image, so the review finds the same tools, and its Docker client reaches the host's Docker through the socket the
+    # runner mounts into a job container, for the action's `docker run` of the GitHub MCP server. The image's default
+    # user is `runner`, and the job runs as root, as the runner expects of a job container that writes to the workspace
+    # it mounts.
     runs-on: >-
       ${{ github.event.repository.private && fromJSON('["self-hosted", "Linux"]') || 'ubuntu-latest' }}
-    container: "${{ github.event.repository.private && 'catthehacker/ubuntu:gh-latest' || '' }}"
+    container:
+      image: "${{ github.event.repository.private && 'catthehacker/ubuntu:full-latest' || '' }}"
+      options: '--user root'
 
     # A push supersedes the review running against the commit before it. This is on the job rather than the workflow,
     # where it could collide with a group the caller sets.
@@ -55,16 +47,6 @@ jobs:
       pull-requests: 'write'
 
     steps:
-      # The review needs jq 1.7 or later, for `--raw-output0`, and the image carries 1.6, so this upgrades it to
-      # Ubuntu's, as root in the container. `ubuntu-latest` already has a newer one.
-      - name: 'Upgrade jq'
-        if: 'github.event.repository.private'
-        env:
-          DEBIAN_FRONTEND: 'noninteractive'
-        run: |
-          apt-get update
-          apt-get install --yes --no-install-recommends jq
-
       - name: 'Checkout'
         uses: 'actions/checkout@v7.0.1'
 
