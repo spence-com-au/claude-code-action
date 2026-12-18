@@ -72,4 +72,4 @@ diff. An administrator bypass is what lets a pull request that edits the calling
 refused a token for one.
 
 [app]: https://github.com/apps/claude
-[code-review]: https://github.com/anthropics/claude-code/tree/main/plugins/code-review
+[code-review]: https://github.com/anthropics/claude-plugins-official/tree/main/plugins/code-review
