@@ -255,7 +255,8 @@ runs:
 
         # GitHub renders each line break in a comment, so the template keeps every paragraph on one line.
         body="$(mktemp)"
-        envsubst '${HEAD_SHA} ${MARKER} ${RUN_URL}' < "${GITHUB_ACTION_PATH}/no-verdict.md" > "${body}"
+        jq --raw-input --slurp --join-output 'gsub("\\$\\{(?<v>HEAD_SHA|MARKER|RUN_URL)\\}"; $ENV[.v])' \
+          < "${GITHUB_ACTION_PATH}/no-verdict.md" > "${body}"
 
         if [ -n "${id}" ]; then
           gh api --silent --method PATCH "repos/${GH_REPO}/issues/comments/${id}" --field "body=@${body}"
