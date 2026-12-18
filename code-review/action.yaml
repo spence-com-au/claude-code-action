@@ -25,10 +25,33 @@ inputs:
 runs:
   using: 'composite'
   steps:
+    # A re-run reuses the event it was first triggered for, so one re-run after a later push would review the commit
+    # that event names while reading the pull request as it stands now, and its verdict, filed on a commit no longer the
+    # head, would replace the one the current head's own run reached. Such a run reviews nothing: the current head's run
+    # is the one whose verdict counts.
+    - name: 'Check the pull request is still at the commit the run was triggered for'
+      id: 'head'
+
+      env:
+        GH_REPO: '${{ github.repository }}'
+        GH_TOKEN: '${{ github.token }}'
+        HEAD_SHA: '${{ github.event.pull_request.head.sha }}'
+        PR: '${{ github.event.pull_request.number }}'
+
+      run: |
+        current="$(gh api "repos/${GH_REPO}/pulls/${PR}" --jq '.head.sha')"
+
+        if [ "${current}" != "${HEAD_SHA}" ]; then
+          echo "::notice::The pull request has moved on from ${HEAD_SHA} to ${current}, so this run reviews nothing."
+          echo 'superseded=true' >> "${GITHUB_OUTPUT}"
+        fi
+      shell: 'bash'
+
     # The diff shows a file stored in Git LFS only as its pointer, and the checkout leaves it a pointer unless asked for
     # LFS, so this fetches the content of those the pull request changes. Only those: the rest of the repository's LFS
     # objects can be large, and the review has no use for them.
     - name: 'Fetch the files the pull request changes in Git LFS'
+      if: "steps.head.outputs.superseded != 'true'"
 
       env:
         GH_REPO: '${{ github.repository }}'
@@ -45,7 +68,7 @@ runs:
       # token through `gh`.
       #
       # The file list is the pull request as it stands now, but `HEAD` is the merge commit the run was triggered for,
-      # which a re-run after a later push predates, and `checkout-index` fails on a path the index lacks. So `ls-files`
+      # which a push since the check above predates, and `checkout-index` fails on a path the index lacks. So `ls-files`
       # keeps only the paths `HEAD` has, read literally rather than as patterns, and `xargs -r` keeps it from listing
       # every file when there are none. A file whose content can't be downloaded, such as an object never pushed, stays
       # a pointer the review can still judge, rather than failing the step and with it the review.
@@ -60,6 +83,7 @@ runs:
 
     - name: 'Ask Claude to review the pull request'
       id: 'review'
+      if: "steps.head.outputs.superseded != 'true'"
 
       # The plugin dispatches its review agents in the background, and the action ends the session at the first
       # `result`, so the turn that only waits on them is taken as the end of the review and nothing is posted. See
@@ -221,7 +245,7 @@ runs:
     # A verdict step can succeed without calling the tool, so this asks GitHub for the review rather than trusting the
     # step's outcome. A review deletes the notice an earlier run left, which would otherwise outlive it.
     - name: 'Explain that no verdict was reached'
-      if: '!cancelled()'
+      if: "!cancelled() && steps.head.outputs.superseded != 'true'"
 
       env:
         GH_REPO: '${{ github.repository }}'
