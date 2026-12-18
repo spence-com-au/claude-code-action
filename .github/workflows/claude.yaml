@@ -36,8 +36,8 @@ jobs:
     # hosted minutes are billed, so it runs on the organisation's self-hosted runners, which take no public repository
     # and refuse a job without a container; a public one's are free, so it stays on `ubuntu-latest`, where an empty
     # `container` runs the job on the runner itself. `catthehacker/ubuntu:gh-latest` has the Git the checkouts use, the
-    # curl and unzip the action installs Bun and Claude Code with, the `gh`, `jq` and system-wide Git LFS filter the
-    # review uses, and a Docker client, which reaches the host's Docker through the socket the runner mounts into a job
+    # curl and unzip the action installs Bun and Claude Code with, the `gh` and system-wide Git LFS filter the review
+    # uses, and a Docker client, which reaches the host's Docker through the socket the runner mounts into a job
     # container, for the action's `docker run` of the GitHub MCP server.
     runs-on: >-
       ${{ github.event.repository.private && fromJSON('["self-hosted", "Linux"]') || 'ubuntu-latest' }}
@@ -55,15 +55,15 @@ jobs:
       pull-requests: 'write'
 
     steps:
-      # The review's no-verdict comment runs `envsubst`, which `ubuntu-latest` has and the image lacks, and the job is
-      # root in the container.
-      - name: 'Install envsubst'
+      # The review needs jq 1.7 or later, for `--raw-output0`, and the image carries 1.6, so this upgrades it to
+      # Ubuntu's, as root in the container. `ubuntu-latest` already has a newer one.
+      - name: 'Upgrade jq'
         if: 'github.event.repository.private'
         env:
           DEBIAN_FRONTEND: 'noninteractive'
         run: |
           apt-get update
-          apt-get install --yes --no-install-recommends gettext-base
+          apt-get install --yes --no-install-recommends jq
 
       - name: 'Checkout'
         uses: 'actions/checkout@v7.0.1'
