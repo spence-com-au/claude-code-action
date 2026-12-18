@@ -10,22 +10,23 @@ on:
 permissions:
   contents: 'read'
 
-# The organisation's Raspberry Pis refuse a job without a container, and `node:26-trixie` has the Git the checkout uses
-# and the npm the actionlint action installs its dependencies with. The job is root in it, so it installs the rest
-# without `sudo`.
+# A private repository's hosted minutes are billed, so its jobs run on the organisation's Raspberry Pis, which take no
+# public repository and refuse a job without a container; a public one's are free, so they stay on `ubuntu-latest`,
+# where an empty `container` runs the job on the runner itself. `node:26-trixie` has the Git the checkout uses and the
+# npm the actionlint action installs its dependencies with, and the job is root in it, so it installs the rest without
+# `sudo`. `ubuntu-latest` has all of it already.
 jobs:
   actionlint:
     name: 'actionlint'
-    runs-on:
-      - 'self-hosted'
-      - 'Linux'
-      - 'ARM64'
-    container: 'node:26-trixie'
+    runs-on: >-
+      ${{ github.event.repository.private && fromJSON('["self-hosted", "Linux", "ARM64"]') || 'ubuntu-latest' }}
+    container: "${{ github.event.repository.private && 'node:26-trixie' || '' }}"
     steps:
       # actionlint runs shellcheck and pyflakes over the workflows' scripts when it finds them, as it does on GitHub's
-      # hosted runners, and the action would otherwise install them with `sudo` or `pipx`, neither of which is here.
-      # Debian names the command `pyflakes3`, and actionlint looks for `pyflakes`.
+      # hosted runners, and the action would otherwise install them with `sudo` or `pipx`, neither of which is in the
+      # container. Debian names the command `pyflakes3`, and actionlint looks for `pyflakes`.
       - name: 'Install shellcheck and pyflakes'
+        if: 'github.event.repository.private'
         env:
           DEBIAN_FRONTEND: 'noninteractive'
         run: |
@@ -41,13 +42,12 @@ jobs:
 
   yamllint:
     name: 'yamllint'
-    runs-on:
-      - 'self-hosted'
-      - 'Linux'
-      - 'ARM64'
-    container: 'node:26-trixie'
+    runs-on: >-
+      ${{ github.event.repository.private && fromJSON('["self-hosted", "Linux", "ARM64"]') || 'ubuntu-latest' }}
+    container: "${{ github.event.repository.private && 'node:26-trixie' || '' }}"
     steps:
       - name: 'Install yamllint'
+        if: 'github.event.repository.private'
         env:
           DEBIAN_FRONTEND: 'noninteractive'
         run: |
