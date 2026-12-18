@@ -21,6 +21,17 @@ jobs:
   review:
     name: 'Review'
 
+    # A called workflow sees the caller's `github` context, so on any event but a pull request the review is skipped
+    # without starting a runner.
+    #
+    # A run that Dependabot triggers is passed no secrets, nor is one from a fork, so its review would be refused a
+    # token and fail. That turns on who triggered the run rather than who opened the pull request: a person who pushes
+    # to a Dependabot branch is passed them.
+    if: |
+      github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+
     # A called workflow sees the caller's `github` context, so this picks the caller's runner. A private repository's
     # hosted minutes are billed, so it runs on the organisation's self-hosted runners, which take no public repository
     # and refuse a job without a container; a public one's are free, so it stays on `ubuntu-latest`, where an empty
