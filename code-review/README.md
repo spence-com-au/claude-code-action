@@ -5,7 +5,8 @@ change works and whether it is the best way to do what it sets out to do, and pu
 request review: its findings as inline comments, or in the review body where they have no line of the diff to sit on,
 and its verdict as the event — `APPROVE` only when it would change nothing, `REQUEST_CHANGES` for anything it would,
 and `COMMENT` when it cannot decide. A run that submits no review comments on the pull request and fails, and the next
-run that submits one deletes that comment.
+run that submits one deletes that comment. A run whose commit is no longer the pull request's head, as a re-run of an
+older one can be, reviews nothing.
 
 ## Usage
 
@@ -35,9 +36,11 @@ jobs:
 
     runs-on: 'ubuntu-latest'
 
-    # A push supersedes the review running against the commit before it.
+    # A push supersedes the review running against the commit before it. A re-run does not, since it reuses the event
+    # of the run it repeats, which may be an older commit's: it waits for the review in progress instead, and reviews
+    # nothing if the pull request has moved on.
     concurrency:
-      cancel-in-progress: true
+      cancel-in-progress: '${{ github.run_attempt == 1 }}'
       group: 'claude-review-${{ github.event.pull_request.number }}'
 
     permissions:
