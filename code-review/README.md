@@ -8,6 +8,10 @@ and `COMMENT` when it cannot decide. A run that submits no review comments on th
 run that submits one deletes that comment. A run whose commit is no longer the pull request's head, as a re-run of an
 older one can be, reviews nothing.
 
+A review checks the comments of the ones before it against the code again, with any replies to them, and counts only
+those that still hold. So a mistaken one needs no edit to the lines it sits on: reply saying what it gets wrong and
+re-run the review.
+
 ## Usage
 
 ```yaml
