@@ -32,12 +32,17 @@ jobs:
   claude:
     uses: 'spence-com-au/claude-code-action/.github/workflows/claude.yaml@master'
     permissions:
+      checks: 'read'
       contents: 'read'
       id-token: 'write'
       pull-requests: 'write'
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}'
 ```
+
+Before the review starts, it waits up to five minutes for [uploads.sh](https://uploads.sh/docs/require-screenshots)'s
+`Check for visuals` to report anything but a failure, so the review reads the screenshots the App attaches. Reading that
+check is what `checks: read` is for.
 
 The check is named after the calling job, as `claude / Review`. Use the action directly for a different runner or
 setup before Claude runs, and [`mention`](mention) from a workflow of its own.

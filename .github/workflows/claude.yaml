@@ -55,6 +55,7 @@ jobs:
       group: 'claude-review-${{ github.event.pull_request.number }}'
 
     permissions:
+      checks: 'read'
       contents: 'read'
       id-token: 'write'
       pull-requests: 'write'
@@ -72,6 +73,37 @@ jobs:
 
       - name: 'Hide the actions from Git'
         run: 'echo "/.claude-code-action/" >> .git/info/exclude'
+
+      # The uploads.sh App attaches the screenshots staged for a branch only once it has handled the push, then reports
+      # `Check for visuals` on the commit. When several pull requests open at once it can take over a minute to reach
+      # the last of them, longer than this job takes to start, so a review that read the pull request first would find
+      # none and ask for them. This waits for the check to report anything but a failure: a pass once the screenshots
+      # are there, or a skip, straight away, for a change that draws nothing. A failure says only that none have
+      # arrived, which they still may, so it waits through that too, for five minutes at most, before the review goes
+      # ahead without them.
+      - name: 'Wait for uploads.sh to attach the screenshots'
+
+        env:
+          GH_REPO: '${{ github.repository }}'
+          GH_TOKEN: '${{ github.token }}'
+          HEAD_SHA: '${{ github.event.pull_request.head.sha }}'
+
+        run: |
+          while [ "${SECONDS}" -lt 300 ]; do
+            conclusion="$(
+              gh api "repos/${GH_REPO}/commits/${HEAD_SHA}/check-runs" --method GET \
+                --raw-field 'check_name=Check for visuals' --jq '.check_runs[0].conclusion'
+            )"
+
+            if [ -n "${conclusion}" ] && [ "${conclusion}" != 'failure' ]; then
+              exit 0
+            fi
+
+            sleep 15
+          done
+
+          echo "::warning::Check for visuals has not passed on ${HEAD_SHA} in five minutes, so the review goes ahead."
+        shell: 'bash'
 
       - name: 'Review the pull request'
         uses: './.claude-code-action/code-review'
