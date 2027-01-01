@@ -247,9 +247,9 @@ runs:
         fi
       shell: 'bash'
 
-    # This resumes the review's own session, which still has the command and the prompt above, and the verdict step then
-    # resumes it in turn. It asks only once, and the verdict step runs whatever comes of it, so a review that still skips
-    # its agents costs the pull request no verdict it would have had.
+    # This resumes the review's own session, which still has the command and the prompt above, and the verdict step
+    # resumes it in turn. It asks only once, and the verdict step runs whatever comes of it, so a review that still
+    # skips its agents costs the pull request no verdict it would have had.
     - name: 'Ask Claude to launch the agents the review skipped'
       if: "!cancelled() && steps.agents.outputs.missing == 'true'"
 
