@@ -4,9 +4,10 @@ An action in which Claude reviews a pull request with the [`code-review`][code-r
 change works and whether it is the best way to do what it sets out to do, and publishes the review as a single pull
 request review: its findings as inline comments, or in the review body where they have no line of the diff to sit on,
 and its verdict as the event — `APPROVE` only when it would change nothing, `REQUEST_CHANGES` for anything it would,
-and `COMMENT` when it cannot decide. A run that submits no review comments on the pull request and fails, and the next
-run that submits one deletes that comment. A run whose commit is no longer the pull request's head, as a re-run of an
-older one can be, reviews nothing.
+and `COMMENT` when it cannot decide. A review that ends without launching the agents that do it is sent back once to
+launch them before it gives its verdict. A run that submits no review comments on the pull request and fails, and the
+next run that submits one deletes that comment. A run whose commit is no longer the pull request's head, as a re-run of
+an older one can be, reviews nothing.
 
 A review checks the comments of the ones before it against the code again, with any replies to them, and counts only
 those that still hold. So a mistaken one needs no edit to the lines it sits on: reply saying what it gets wrong and

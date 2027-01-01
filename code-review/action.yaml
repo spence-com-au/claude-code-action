@@ -222,6 +222,72 @@ runs:
           reason to hold back a verdict, and nothing you could have read is one either: read it instead.
         show_full_output: '${{ inputs.show_full_output }}'
 
+    # The prompt asks the review to launch every agent, but now and then a session reads a small change itself and
+    # launches none, and the verdict step then withholds its approval for want of a review. So this counts the agents in
+    # the session's record, before the next session writes over it. It counts only those on Opus, as every review needs
+    # three of them: the command's two bug agents and the one the prompt adds to judge the approach. A review can do
+    # without some of the others, as the CLAUDE.md agents where the repository has no CLAUDE.md.
+    - name: 'Check that the review launched its agents'
+      id: 'agents'
+      if: "!cancelled() && steps.review.outputs.session_id != ''"
+
+      env:
+        EXECUTION_FILE: '${{ steps.review.outputs.execution_file }}'
+
+      run: |
+        launched="$(
+          jq '[.[] | select(.type == "assistant") | .message.content[]
+                | select(.type == "tool_use" and .name == "Agent" and .input.model == "opus")] | length' \
+            "${EXECUTION_FILE}"
+        )"
+
+        if [ "${launched}" -lt 3 ]; then
+          echo "::notice::The review launched ${launched} of its 3 Opus agents, so it is sent back for the rest."
+          echo 'missing=true' >> "${GITHUB_OUTPUT}"
+        fi
+      shell: 'bash'
+
+    # This resumes the review's own session, which still has the command and the prompt above, and the verdict step then
+    # resumes it in turn. It asks only once, and the verdict step runs whatever comes of it, so a review that still skips
+    # its agents costs the pull request no verdict it would have had.
+    - name: 'Ask Claude to launch the agents the review skipped'
+      if: "!cancelled() && steps.agents.outputs.missing == 'true'"
+
+      # This and the inputs below are as in the review step, so that this can read all that one can and publish nothing.
+      env:
+        CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
+
+      uses: 'anthropics/claude-code-action@v1.0.298'
+      with:
+        additional_permissions: |
+          contents: read
+          issues: read
+          pull_requests: read
+        allowed_bots: '*'
+        claude_args: |
+          --add-dir '${{ steps.comments.outputs.dir }}'
+          --allowedTools
+            'mcp__github__get_*'
+            'mcp__github__list_*'
+            'mcp__github__search_*'
+            ${{ inputs.allowed_tools }}
+          --resume '${{ steps.review.outputs.session_id }}'
+        claude_code_oauth_token: '${{ inputs.claude_code_oauth_token }}'
+        display_report: '${{ inputs.display_report }}'
+        prompt: |
+          The review is not finished: you ended it without launching every agent it needs. Reading the diff yourself
+          does not stand in for them, however small or plainly correct the change is.
+
+          Launch now, in parallel, each of these you have not launched yet, telling each what you were asked to tell the
+          agents you launch:
+
+          - the command's four review agents, from its step 4;
+          - the Opus agent that judges whether the change is the best way to do what the pull request sets out to do.
+
+          Then validate what they find as the command's step 5 and your instructions say, and end with the findings that
+          hold, your own among them, as its step 7 does. If all five have run already, launch nothing and say so.
+        show_full_output: '${{ inputs.show_full_output }}'
+
     - name: 'Submit the review decision'
       id: 'verdict'
 
